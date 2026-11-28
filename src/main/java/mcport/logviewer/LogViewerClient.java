@@ -44,6 +44,11 @@ public final class LogViewerClient implements ClientModInitializer {
     * a letter for the text field there.
     */
    static boolean typing(Screen screen) {
+      return typing(screen, OPEN);
+   }
+
+   /** The same for any key that also works in menus (the next tab key): while text is typed only a function key counts. */
+   public static boolean typing(Screen screen, KeyMapping key) {
       if (!(screen.getFocused() instanceof EditBox)
          && !(screen instanceof ChatScreen)
          && !(screen instanceof AbstractSignEditScreen)
@@ -52,7 +57,7 @@ public final class LogViewerClient implements ClientModInitializer {
          return false;
       }
 
-      String name = OPEN.saveString();
+      String name = key.saveString();
       String prefix = "key.keyboard.f";
       if (!name.startsWith(prefix) || name.length() == prefix.length()) {
          return true;

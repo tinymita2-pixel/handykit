@@ -2,10 +2,10 @@ package mcport.macro;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
@@ -16,10 +16,12 @@ import org.jspecify.annotations.Nullable;
  * the macro says, and let go before the next one. Only in the game, with no menu open; one row runs at a time.
  */
 public final class KeyMacros {
-   /** Whether each macro's own key was down at the last look, to start a row on the press and not while it is held. */
-   private static final Map<MacroConfig.KeyMacro, Boolean> WAS_DOWN = new IdentityHashMap<>();
-   /** Mouse buttons held right now (the game only keeps the first three). */
-   private static final boolean[] BUTTONS = new boolean[16];
+   /**
+    * Keys and mouse buttons pressed with no menu open since the last tick. A row starts on one of these presses and
+    * never on a key that is merely down: a letter typed in chat is often still held when Enter closes the chat, and
+    * looking at what is held made that letter start its macro.
+    */
+   private static final Set<InputConstants.Key> PRESSED = new HashSet<>();
 
    /** The row being pressed: its keys, the one at hand, and how long it has been down. */
    private static final class Run {
@@ -49,23 +51,35 @@ public final class KeyMacros {
 
    /** MouseHandler.onButton: a mouse button went down or up. */
    public static void mouse(int button, boolean down) {
-      if (button >= 0 && button < BUTTONS.length) {
-         BUTTONS[button] = down;
+      if (down && button >= 0) {
+         pressed(InputConstants.Type.MOUSE.getOrCreate(button));
       }
    }
 
-   private static boolean isDown(Minecraft mc, InputConstants.Key key) {
-      if (key.getType() == InputConstants.Type.MOUSE) {
-         int value = key.getValue();
-         return switch (value) {
-            case 1 -> mc.mouseHandler.isLeftPressed();
-            case 2 -> mc.mouseHandler.isMiddlePressed();
-            case 3 -> mc.mouseHandler.isRightPressed();
-            default -> value >= 0 && value < BUTTONS.length && BUTTONS[value];
-         };
+   /** KeyboardHandler.keyPress: a key went down (not a repeat, not a release). */
+   public static void key(InputConstants.Key key) {
+      pressed(key);
+   }
+
+   private static void pressed(InputConstants.Key key) {
+      // with a menu open (chat, a sign, a book, an inventory) the key belongs to the menu
+      if (Minecraft.getInstance().gui.screen() == null && PRESSED.size() < 64) {
+         PRESSED.add(key);
+      }
+   }
+
+   private static boolean same(InputConstants.Key a, InputConstants.Key b) {
+      return a.getType() == b.getType() && a.getValue() == b.getValue();
+   }
+
+   private static boolean pressedSinceLastTick(InputConstants.Key trigger) {
+      for (InputConstants.Key key : PRESSED) {
+         if (same(key, trigger)) {
+            return true;
+         }
       }
 
-      return key.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(key.getValue());
+      return false;
    }
 
    /** Start of every client tick, after the clicker. */
@@ -80,21 +94,17 @@ public final class KeyMacros {
          }
       }
 
-      for (MacroConfig.KeyMacro macro : config.keyMacros) {
-         InputConstants.Key trigger = trigger(macro);
-         boolean down = trigger != null && isDown(mc, trigger);
-         Boolean was = WAS_DOWN.put(macro, down);
-         // a key already held when a menu closes does not count as pressed
-         if (!inGame || !down || Boolean.TRUE.equals(was) || running != null) {
-            continue;
+      if (inGame && running == null && !PRESSED.isEmpty()) {
+         for (MacroConfig.KeyMacro macro : config.keyMacros) {
+            InputConstants.Key trigger = trigger(macro);
+            if (trigger != null && pressedSinceLastTick(trigger)) {
+               start(mc, macro);
+               break;
+            }
          }
-
-         start(mc, macro);
       }
 
-      if (WAS_DOWN.size() > config.keyMacros.size() + 8) {
-         WAS_DOWN.keySet().retainAll(new java.util.HashSet<>(config.keyMacros));
-      }
+      PRESSED.clear();
    }
 
    private static void start(Minecraft mc, MacroConfig.KeyMacro macro) {

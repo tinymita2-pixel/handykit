@@ -147,6 +147,16 @@
   "handykit.notice.secret": "Password commands are left out of the recording",
   "handykit.tabs.packs.exact": "Exact look",
   "handykit.tabs.lost": "%s disconnected: %s",
+  "key.handykit.hide_all": "Toggle hide all players",
+  "handykit.tab.ignore": "Players",
   "handykit.unsigned": "Unsigned chat (cannot be reported)",
-  "handykit.unsigned.refused": "This server only accepts signed chat. To chat here, turn off unsigned chat in the macro settings (Presets tab)."
+  "handykit.unsigned.refused": "This server only accepts signed chat. To chat here, turn off unsigned chat in the macro settings (Presets tab).",
+  "handykit.ignore.hide_all": "Hide all players",
+  "handykit.ignore.mute_all": "Mute all players",
+  "handykit.ignore.name": "Name",
+  "handykit.ignore.chat": "Chat",
+  "handykit.ignore.render": "Body",
+  "handykit.ignore.sound": "Sound",
+  "handykit.notice.hide_all_on": "All players hidden",
+  "handykit.notice.hide_all_off": "All players shown"
 }

@@ -21,6 +21,8 @@
     "GuiMixin",
     "GuiRendererLookMixin",
     "HudAccess",
+    "ImgurPopupMixin",
+    "ImgurPreviewMixin",
     "LevelExtractorAccess",
     "LevelExtractorMixin",
     "LevelRendererAccess",

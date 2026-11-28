@@ -50,7 +50,8 @@ public final class TabsClient implements ClientModInitializer {
                   return false;
                }
 
-               if (NEXT.matches(event) && client.gui.screen() == s) {
+               // a letter bound to it is a letter while chat or a text box is being typed in
+               if (NEXT.matches(event) && client.gui.screen() == s && !mcport.logviewer.LogViewerClient.typing(s, NEXT)) {
                   Tabs.requestCycle(event.hasShiftDown() ? -1 : 1);
                   return false;
                }

@@ -5,6 +5,7 @@
   "client": [
     "ChatSigningMixin",
     "ContainerInputMixin",
+    "KeyboardHandlerMixin",
     "KeyMappingAccess",
     "MouseHandlerMixin",
     "RecordChatMixin"
