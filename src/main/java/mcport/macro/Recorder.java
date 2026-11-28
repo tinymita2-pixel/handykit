@@ -152,6 +152,11 @@ final class Recorder {
       return this.recKeys.size();
    }
 
+   /** A playback has the keys right now (it sets them every tick). */
+   boolean drivingKeys() {
+      return this.drivingKeys;
+   }
+
    Recording playing() {
       return this.playing;
    }

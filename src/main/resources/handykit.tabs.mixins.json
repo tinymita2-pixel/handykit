@@ -47,7 +47,9 @@
     "SoundInstanceAccess",
     "SoundManagerMixin",
     "TextureLookMixin",
-    "ToastManagerMixin"
+    "TextureManagerAccess",
+    "ToastManagerMixin",
+    "WorldBorderTextureMixin"
   ],
   "injectors": {
     "defaultRequire": 1

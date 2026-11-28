@@ -110,6 +110,16 @@ public final class MacroConfig {
       }
    }
 
+   /** One key that presses a row of keys in turn (KeyMacros). */
+   public static final class KeyMacro {
+      /** The key or mouse button that starts it, by the game's key name ("key.keyboard.g"); empty: none yet. */
+      public String trigger = "";
+      /** The keys, as typed: "a d a". */
+      public String keys = "";
+      /** How long each key is held, in seconds. */
+      public double hold = 0.1;
+   }
+
    /** One player to tune out; each part can be left on (for example hidden but still readable in chat). */
    public static final class Ignored {
       public String name = "";
@@ -121,6 +131,7 @@ public final class MacroConfig {
    public Clicker left = new Clicker(10);
    public Clicker right = new Clicker(5);
    public List<String> presets = new ArrayList<>();
+   public List<KeyMacro> keyMacros = new ArrayList<>();
    public boolean replyOn = true;
    public double replyDelay = 0.5;
    public double replyCooldown = 3.0;
@@ -451,6 +462,21 @@ public final class MacroConfig {
       this.replyDelay = Math.clamp(this.replyDelay, 0.0, 60.0);
       this.replyCooldown = Math.clamp(this.replyCooldown, 0.0, 3600.0);
       this.selected = Math.clamp(this.selected, 0, Math.max(0, this.recordings.size() - 1));
+      if (this.keyMacros == null) {
+         this.keyMacros = new ArrayList<>();
+      }
+
+      this.keyMacros.removeIf(m -> m == null);
+      for (KeyMacro m : this.keyMacros) {
+         if (m.trigger == null) {
+            m.trigger = "";
+         }
+
+         if (m.keys == null) {
+            m.keys = "";
+         }
+      }
+
       if (this.ignored == null) {
          this.ignored = new ArrayList<>();
       }

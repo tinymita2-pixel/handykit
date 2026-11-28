@@ -18,6 +18,8 @@
   "handykit.title": "매크로",
   "handykit.tab.click": "오토클릭",
   "handykit.tab.presets": "상용구",
+  "handykit.tab.keys": "키 매크로",
+  "handykit.keys.hold": "누르는 시간 %s초",
   "handykit.tab.reply": "키워드 응답",
   "handykit.tab.record": "동작 녹화",
   "handykit.tab.log": "로그",

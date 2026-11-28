@@ -18,6 +18,8 @@
   "handykit.title": "Macros",
   "handykit.tab.click": "Auto click",
   "handykit.tab.presets": "Presets",
+  "handykit.tab.keys": "Key macros",
+  "handykit.keys.hold": "Hold %ss",
   "handykit.tab.reply": "Auto reply",
   "handykit.tab.record": "Recording",
   "handykit.tab.log": "Log",

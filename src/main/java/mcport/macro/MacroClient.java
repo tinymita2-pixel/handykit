@@ -254,9 +254,12 @@ public final class MacroClient implements ClientModInitializer {
 
       MacroConfig.get();
       ClientTickEvents.START_CLIENT_TICK.register(client -> {
+         // a key the game still thinks is held after its button went up is let go before anything looks at it
+         StuckKeys.startTick(client, CLICKER, recorder());
          // recorder first: it must see the player's own input before playback or the clicker add theirs
          recorder().startTick(client);
          CLICKER.startTick(client);
+         KeyMacros.startTick(client);
       });
       ClientTickEvents.END_CLIENT_TICK.register(MacroClient::endTick);
       // before anything else sees the line: chat of hidden players never reaches the chat box, the log or the replies
@@ -368,9 +371,11 @@ public final class MacroClient implements ClientModInitializer {
 
    /** MultiPlayerGameMode.handleContainerInput: a slot click in a chest or the inventory. */
    public static void onContainerInput(int containerId, int slot, int button, net.minecraft.world.inventory.ContainerInput input) {
-      if (!mcport.tabs.Tabs.inBackground()) {
-         recorder().onContainerInput(Minecraft.getInstance(), containerId, slot, button, input);
+      if (mcport.tabs.Tabs.inBackground()) {
+         return;
       }
+
+      recorder().onContainerInput(Minecraft.getInstance(), containerId, slot, button, input);
    }
 
    /** Ends the recording of the tab on screen and files it; false when nothing happened in it. */

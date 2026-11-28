@@ -34,12 +34,15 @@ public final class MacroScreen extends Screen {
    private static final int KEY_W = 76;
    private static final double[] CPS = {0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20};
    private static final double[] DELAY = {0, 0.2, 0.5, 1, 1.5, 2, 3, 5, 10};
+   /** How long each key of a key macro is held: one tick and up. */
+   private static final double[] HOLD = {0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1.0};
    private static final double[] COOLDOWN = {0, 1, 2, 3, 5, 10, 15, 30, 60, 120, 300};
    private static final int MAX_RULES = 50;
 
    enum Tab {
       CLICK,
       PRESETS,
+      KEYS,
       REPLY,
       RECORD,
       IGNORE,
@@ -72,9 +75,12 @@ public final class MacroScreen extends Screen {
    private Tab tab;
    private final List<Row> rows = new ArrayList<>();
    private final List<KeyButton> keyButtons = new ArrayList<>();
-   private final List<Button> tabButtons = new ArrayList<>();
+   private final Map<Tab, Button> tabButtons = new EnumMap<>(Tab.class);
    private final List<Runnable> refreshers = new ArrayList<>();
    private @Nullable KeyMapping capturing;
+   /** A key macro whose own key is being chosen, and the buttons that show those keys. */
+   private MacroConfig.@Nullable KeyMacro capturingMacro;
+   private final List<java.util.Map.Entry<Button, MacroConfig.KeyMacro>> macroButtons = new ArrayList<>();
    private int scroll;
    private int x0;
    private int w;
@@ -88,12 +94,12 @@ public final class MacroScreen extends Screen {
       super(Component.translatable("handykit.title"));
       this.parent = parent;
       this.openKeyHeld = Keys.held(MacroClient.SETTINGS);
-      this.tab = savedTab == Tab.IGNORE && !Features.IGNORE ? Tab.CLICK : savedTab;
+      this.tab = !shown(savedTab) ? Tab.CLICK : savedTab;
       this.scroll = SAVED_SCROLL.getOrDefault(this.tab, 0);
    }
 
    public boolean capturingKey() {
-      return this.capturing != null;
+      return this.capturing != null || this.capturingMacro != null;
    }
 
    /**
@@ -123,6 +129,7 @@ public final class MacroScreen extends Screen {
       this.editing = now;
       this.rows.clear();
       this.keyButtons.clear();
+      this.macroButtons.clear();
       this.tabButtons.clear();
       this.refreshers.clear();
       // sections down the left side, their settings to the right
@@ -133,14 +140,14 @@ public final class MacroScreen extends Screen {
 
       int ty = TOP + 4;
       for (Tab t : Tab.values()) {
-         if (t == Tab.IGNORE && !Features.IGNORE) {
+         if (!shown(t)) {
             continue;
          }
 
          Button b = Button.builder(Component.translatable("handykit.tab." + t.name().toLowerCase(java.util.Locale.ROOT)), btn -> this.switchTab(t))
             .bounds(8, ty, SIDE, 20)
             .build();
-         this.tabButtons.add(this.addRenderableWidget(b));
+         this.tabButtons.put(t, this.addRenderableWidget(b));
          ty += 22;
       }
 
@@ -168,6 +175,7 @@ public final class MacroScreen extends Screen {
       switch (this.tab) {
          case CLICK -> this.buildClick();
          case PRESETS -> this.buildPresets();
+         case KEYS -> this.buildKeys();
          case REPLY -> this.buildReply();
          case RECORD -> this.buildRecord();
          case IGNORE -> this.buildIgnore();
@@ -187,6 +195,7 @@ public final class MacroScreen extends Screen {
       this.tab = t;
       this.scroll = SAVED_SCROLL.getOrDefault(t, 0);
       this.capturing = null;
+      this.capturingMacro = null;
       this.rebuildWidgets();
    }
 
@@ -272,6 +281,15 @@ public final class MacroScreen extends Screen {
    }
 
    private void refreshKeys() {
+      for (java.util.Map.Entry<Button, MacroConfig.KeyMacro> entry : this.macroButtons) {
+         MacroConfig.KeyMacro macro = entry.getValue();
+         com.mojang.blaze3d.platform.InputConstants.Key key = KeyMacros.trigger(macro);
+         MutableComponent name = key == null ? Component.literal("-").withStyle(ChatFormatting.GRAY) : key.getDisplayName().copy();
+         entry.getKey().setMessage(macro == this.capturingMacro
+            ? Component.literal("> ").append(name.withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE)).append(" <").withStyle(ChatFormatting.YELLOW)
+            : name);
+      }
+
       for (KeyButton kb : this.keyButtons) {
          MutableComponent name = kb.key().getTranslatedKeyMessage().copy();
          Component text;
@@ -364,6 +382,51 @@ public final class MacroScreen extends Screen {
             this.markDirty();
          }));
          this.add(r, this.keyButton(keyX, KEY_W, MacroClient.PRESET[i], null));
+      }
+   }
+
+   /** Key macros: a key of its own, the keys it presses in turn (red while something there is not a key), how long each is held. */
+   private void buildKeys() {
+      MacroConfig config = this.config();
+      int holdW = 110;
+      for (MacroConfig.KeyMacro macro : config.keyMacros) {
+         Row r = this.row();
+         Button trigger = this.add(r, Button.builder(Component.empty(), btn -> {
+            this.capturing = null;
+            this.capturingMacro = macro;
+            this.refreshKeys();
+         }).bounds(this.x0, 0, KEY_W, 20).build());
+         this.macroButtons.add(java.util.Map.entry(trigger, macro));
+         int boxX = this.x0 + KEY_W + GAP;
+         int holdX = this.x0 + this.w - 20 - GAP - holdW;
+         EditBox keys = this.add(r, this.edit(boxX, holdX - GAP - boxX, macro.keys, 128, v -> {
+         }));
+         keys.setHint(Component.literal("a d a").withStyle(ChatFormatting.DARK_GRAY));
+         keys.setTextColor(KeyMacros.parse(macro.keys) == null ? 0xFFFF5555 : 0xFFE0E0E0);
+         keys.setResponder(v -> {
+            macro.keys = v;
+            keys.setTextColor(KeyMacros.parse(v) == null ? 0xFFFF5555 : 0xFFE0E0E0);
+            this.markDirty();
+         });
+         this.add(r, new StepSlider(holdX, holdW, HOLD, macro.hold, v -> Component.translatable("handykit.keys.hold", MacroClient.cps(v)), v -> {
+            macro.hold = v;
+            this.markDirty();
+         }));
+         this.add(r, this.button(this.x0 + this.w - 20, 20, () -> Component.literal("✕").withStyle(ChatFormatting.RED), () -> {
+            config.keyMacros.remove(macro);
+            this.markDirty();
+            this.rebuildWidgets();
+         }));
+      }
+
+      if (config.keyMacros.size() < MAX_RULES) {
+         Row r = this.row();
+         this.add(r, this.button(this.x0, 80, () -> Component.translatable("handykit.reply.add"), () -> {
+            config.keyMacros.add(new MacroConfig.KeyMacro());
+            this.markDirty();
+            this.scroll = Integer.MAX_VALUE;
+            this.rebuildWidgets();
+         }));
       }
    }
 
@@ -566,6 +629,14 @@ public final class MacroScreen extends Screen {
       return steps[0];
    }
 
+   /** Sections whose part is not in this jar are left out. */
+   private static boolean shown(Tab t) {
+      return switch (t) {
+         case IGNORE -> Features.IGNORE;
+         default -> true;
+      };
+   }
+
    private void buildIgnore() {
       MacroConfig config = this.config();
       Row top = this.row();
@@ -731,9 +802,14 @@ public final class MacroScreen extends Screen {
 
    @Override
    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-      super.extractRenderState(g, mouseX, mouseY, a);
-      Button current = this.tabButtons.get(this.tab.ordinal());
-      g.fill(current.getX() - 4, current.getY() + 2, current.getX() - 2, current.getY() + 18, 0xFFFFFFFF);
+      boolean underList = false;
+      // what is under the dropped down list does not light up as if the mouse were on it
+      super.extractRenderState(g, underList ? -1 : mouseX, underList ? -1 : mouseY, a);
+      // by name: sections not in this build have no button, so the place in the list is not the place in Tab
+      Button current = this.tabButtons.get(this.tab);
+      if (current != null) {
+         g.fill(current.getX() - 4, current.getY() + 2, current.getX() - 2, current.getY() + 18, 0xFFFFFFFF);
+      }
       g.enableScissor(0, TOP, this.width, this.bottom + 2);
       for (Row row : this.rows) {
          if (!this.shown(row)) {
@@ -762,6 +838,7 @@ public final class MacroScreen extends Screen {
          g.fill(bx, TOP, bx + 3, this.bottom, 0x50000000);
          g.fill(bx, thumbY, bx + 3, thumbY + thumbH, 0xFF8A8A8A);
       }
+
    }
 
    // ---------------------------------------------------------------- input
@@ -779,6 +856,14 @@ public final class MacroScreen extends Screen {
 
    @Override
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+      if (this.capturingMacro != null) {
+         this.capturingMacro.trigger = InputConstants.Type.MOUSE.getOrCreate(event.button()).getName();
+         this.capturingMacro = null;
+         this.markDirty();
+         this.refreshKeys();
+         return true;
+      }
+
       if (this.capturing != null) {
          this.capturing.setKey(InputConstants.Type.MOUSE.getOrCreate(event.button()));
          this.finishCapture();
@@ -790,6 +875,14 @@ public final class MacroScreen extends Screen {
 
    @Override
    public boolean keyPressed(KeyEvent event) {
+      if (this.capturingMacro != null) {
+         this.capturingMacro.trigger = event.isEscape() ? "" : InputConstants.getKey(event).getName();
+         this.capturingMacro = null;
+         this.markDirty();
+         this.refreshKeys();
+         return true;
+      }
+
       if (this.capturing != null) {
          this.capturing.setKey(event.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(event));
          this.finishCapture();
