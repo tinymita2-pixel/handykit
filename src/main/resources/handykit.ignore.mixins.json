@@ -3,7 +3,10 @@
   "package": "mcport.macro.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "IgnoreBatchMixin",
+    "IgnoreFireworksMixin",
     "IgnoreRenderMixin",
+    "IgnoreSilenceMixin",
     "IgnoreSoundMixin",
     "IgnoreTabListMixin"
   ],
